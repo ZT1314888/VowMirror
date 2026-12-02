@@ -58,7 +58,7 @@ try {
     foreach ($name in $settings.Keys) { [Environment]::SetEnvironmentVariable($name, $settings[$name], 'Process') }
     Invoke-Compose @('build', 'tools-node', 'tools-backup', 'tools-browser', 'web', 'backend')
     Invoke-Compose @('run', '--rm', '-T', 'tools-node', 'sh', '-ec', 'shellcheck docker/enable-ssl.sh docker/snapshot-usage.sh scripts/backup-usage.sh scripts/deploy-production.sh; node --test tests/production-deployment.test.mjs')
-    Invoke-Compose @('run', '--rm', '--no-deps', '-T', '-v', "${certificates}:/certificates", 'tools-node', 'openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=web', '-addext', 'subjectAltName=DNS:web,DNS:vowmirror.ggff.net', '-keyout', '/certificates/origin.key', '-out', '/certificates/origin.crt')
+    Invoke-Compose @('run', '--rm', '--no-deps', '-T', '-v', "${certificates}:/certificates", 'tools-node', 'openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=web', '-addext', 'subjectAltName=DNS:web,DNS:vowmirror.example', '-keyout', '/certificates/origin.key', '-out', '/certificates/origin.crt')
     Copy-Item -LiteralPath (Join-Path $certificates 'origin.crt') -Destination $partial
     [IO.File]::WriteAllText((Join-Path $invalid 'origin.crt'), 'invalid synthetic certificate')
     [IO.File]::WriteAllText((Join-Path $invalid 'origin.key'), 'invalid synthetic key')

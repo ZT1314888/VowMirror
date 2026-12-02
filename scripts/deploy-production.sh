@@ -6,6 +6,23 @@ for command in docker age flock curl python3; do
     command -v "$command" >/dev/null || { echo "Missing deployment dependency: $command" >&2; exit 1; }
 done
 test -s .env || { echo 'Production .env is required.' >&2; exit 1; }
+domain=$(python3 -c '
+import os, re, sys
+value = os.environ.get("VOWMIRROR_DOMAIN", "").strip()
+if not value:
+    with open(".env", encoding="utf-8") as handle:
+        for line in handle:
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#") or "=" not in stripped:
+                continue
+            key, raw = stripped.split("=", 1)
+            if key.strip() == "VOWMIRROR_DOMAIN":
+                value = raw.strip().strip("\"\x27")
+                break
+if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+", value):
+    sys.exit("Production VOWMIRROR_DOMAIN must be set to a valid hostname in env or .env")
+print(value)
+')
 for file in origin.crt origin.key origin-ca.pem; do
     test -s "/etc/ssl/vowmirror/$file" || { echo "Missing production TLS file: $file" >&2; exit 1; }
 done
@@ -26,7 +43,7 @@ docker compose -f compose.yaml up -d --build --wait --wait-timeout 180 web backe
 curl --fail --silent --show-error --max-time 10 --noproxy '*' \
     --proto '=https' --cacert /etc/ssl/vowmirror/origin-ca.pem \
     --write-out '\n%{http_code}' \
-    --resolve vowmirror.ggff.net:443:127.0.0.1 https://vowmirror.ggff.net/api/health \
+    --resolve "${domain}:443:127.0.0.1" "https://${domain}/api/health" \
     | python3 -c '
 import json, sys
 payload, status = sys.stdin.read().rsplit("\n", 1)

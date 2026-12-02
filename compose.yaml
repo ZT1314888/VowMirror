@@ -29,6 +29,7 @@ services:
       context: .
       dockerfile: backend/manifest/docker/Dockerfile
     environment:
+      VOWMIRROR_DOMAIN: ${VOWMIRROR_DOMAIN:-}
       TRYON_API_KEYS: ${TRYON_API_KEYS:-}
       TRYON_DAILY_ATTEMPT_LIMIT: ${TRYON_DAILY_ATTEMPT_LIMIT:-10}
       MODEL_PROVIDER: ${MODEL_PROVIDER:-}

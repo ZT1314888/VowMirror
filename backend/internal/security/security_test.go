@@ -1,10 +1,15 @@
 package security
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
+	"slices"
 	"testing"
+
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gcfg"
 )
 
 func TestTokenStoreValidation(t *testing.T) {
@@ -130,4 +135,38 @@ func TestConcurrencyManager(t *testing.T) {
 
 	release2()
 	release3()
+}
+
+func TestLoadSecurityConfigProductionDomain(t *testing.T) {
+	ctx := context.Background()
+	adapter, err := gcfg.NewAdapterFile("../../manifest/config/config.example.yaml")
+	if err != nil {
+		t.Fatalf("failed to load config adapter: %v", err)
+	}
+	g.Cfg().SetAdapter(adapter)
+
+	t.Setenv("VOWMIRROR_DOMAIN", "")
+	cfg, err := LoadSecurityConfig(ctx)
+	if err != nil {
+		t.Fatalf("expected default config to load: %v", err)
+	}
+	if slices.Contains(cfg.TrustedOrigins, "https://vowmirror.example") {
+		t.Fatal("did not expect domain origin when VOWMIRROR_DOMAIN is empty")
+	}
+
+	t.Setenv("VOWMIRROR_DOMAIN", "vowmirror.example")
+	cfg, err = LoadSecurityConfig(ctx)
+	if err != nil {
+		t.Fatalf("expected config with VOWMIRROR_DOMAIN to load: %v", err)
+	}
+	if !slices.Contains(cfg.TrustedOrigins, "https://vowmirror.example") {
+		t.Fatalf("expected https://vowmirror.example in TrustedOrigins, got %v", cfg.TrustedOrigins)
+	}
+
+	for _, invalid := range []string{"https://vowmirror.example", "vowmirror.example/api", "bad host", ".vowmirror.example"} {
+		t.Setenv("VOWMIRROR_DOMAIN", invalid)
+		if _, err := LoadSecurityConfig(ctx); err == nil {
+			t.Fatalf("expected invalid VOWMIRROR_DOMAIN %q to fail", invalid)
+		}
+	}
 }

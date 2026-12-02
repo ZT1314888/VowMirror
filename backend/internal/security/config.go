@@ -3,6 +3,10 @@ package security
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"os"
+	"slices"
+	"strings"
 
 	"github.com/gogf/gf/v2/frame/g"
 )
@@ -71,6 +75,11 @@ func LoadSecurityConfig(ctx context.Context) (*SecurityConfig, error) {
 			"http://127.0.0.1:3000",
 		}
 	}
+	trustedOrigins, err := mergeProductionDomainOrigin(cfg.TrustedOrigins, os.Getenv("VOWMIRROR_DOMAIN"))
+	if err != nil {
+		return nil, err
+	}
+	cfg.TrustedOrigins = trustedOrigins
 	if cfg.RateLimit.RequestsPerMinute <= 0 {
 		cfg.RateLimit.RequestsPerMinute = 10
 	}
@@ -88,4 +97,27 @@ func LoadSecurityConfig(ctx context.Context) (*SecurityConfig, error) {
 	}
 
 	return cfg, nil
+}
+
+func mergeProductionDomainOrigin(origins []string, rawDomain string) ([]string, error) {
+	domain := strings.TrimSpace(rawDomain)
+	if domain == "" {
+		return origins, nil
+	}
+	if strings.Contains(domain, "://") || strings.ContainsAny(domain, "/*?#@ \t\r\n") {
+		return nil, fmt.Errorf("VOWMIRROR_DOMAIN 只能填写主机名，不能包含协议或路径")
+	}
+	parsed, err := url.Parse("https://" + domain)
+	if err != nil || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.Host != domain {
+		return nil, fmt.Errorf("VOWMIRROR_DOMAIN 格式无效")
+	}
+	host := parsed.Hostname()
+	if host == "" || strings.HasPrefix(host, ".") || strings.HasSuffix(host, ".") {
+		return nil, fmt.Errorf("VOWMIRROR_DOMAIN 格式无效")
+	}
+	origin := "https://" + domain
+	if slices.Contains(origins, origin) {
+		return origins, nil
+	}
+	return append(origins, origin), nil
 }
